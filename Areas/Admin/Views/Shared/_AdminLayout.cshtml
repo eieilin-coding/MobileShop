@@ -33,18 +33,18 @@
                         <i class="bi bi-tags"></i> Categories
                     </a>
                 </li>
-                <li>
-                    <a>
+                <li class="@((ViewContext.RouteData.Values["controller"]?.ToString() == "Brands") ? "active" : "")">
+                    <a asp-area="Admin" asp-controller="Brands" asp-action="Index">
                         <i class="bi bi-building"></i> Brands
                     </a>
                 </li>
-                <li>
+                <li class="@((ViewContext.RouteData.Values["controller"]?.ToString() == "Orders") ? "active" : "")">
                     <a asp-area="Admin" asp-controller="Orders" asp-action="Index">
                         <i class="bi bi-cart3"></i> Orders
                     </a>
                 </li>
-                <li>
-                    <a>
+                <li class="@((ViewContext.RouteData.Values["controller"]?.ToString() == "Users") ? "active" : "")">
+                    <a asp-area="Admin" asp-controller="Users" asp-action="Index">
                         <i class="bi bi-people"></i> Users
                     </a>
                 </li>

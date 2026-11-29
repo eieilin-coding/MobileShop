@@ -1,0 +1,59 @@
+﻿@model List<Brand>
+@{
+    ViewData["Title"] = "Brands";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="bi bi-tags"></i> Brands</h3>
+    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus"></i> Add Brand</a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead style="background-color: #191970 ; color: black;">
+                <tr class="bg-info">
+                    <th>Name</th>
+                    <th>Description</th>
+                    <th>Country</th>
+                    @* <th class="bg-info">Website</th> *@
+                    <th>Products</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var brand in Model)
+                {
+                    <tr>
+                        <td><strong>@brand.Name</strong></td>
+                        <td>@(brand.Description ?? "-")</td>
+                        <td>@brand.Country</td>
+                        <td><span class="badge bg-info">@brand.Products.Count</span></td>
+                        <td>
+                            @if (brand.IsActive)
+                            {
+                                <span class="badge bg-success">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Inactive</span>
+                            }
+                        </td>
+                        <td>
+                            <a asp-action="Edit" asp-route-id="@brand.Id" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <form asp-action="Delete" method="post" class="d-inline" onsubmit="return confirm('Delete this brand?');">
+                                <input type="hidden" name="id" value="@brand.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
