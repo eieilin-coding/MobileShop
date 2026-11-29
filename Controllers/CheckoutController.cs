@@ -355,6 +355,23 @@ public class CheckoutController : Controller
     //        return View("Index", model);
     //    }
     //}
+
+    public async Task<IActionResult> TrackOrder(string? orderNumber)
+    {
+        if (string.IsNullOrWhiteSpace(orderNumber))
+        {
+            return View();
+        }
+
+        var order = await _orderService.GetOrderByNumberAsync(orderNumber);
+        if (order == null)
+        {
+            TempData["Error"] = "Order not found.";
+            return View();
+        }
+
+        return View(order);
+    }
 }
 
 public record TwoCTwoPNotification(string Payload);
