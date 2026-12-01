@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using ClosedXML.Excel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MobileShop.Data;
@@ -310,6 +311,126 @@ namespace YourProjectNamespace.Areas.Admin.Controllers
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Product deleted successfully.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        public async Task<IActionResult> ExportToExcel()
+        {
+            var products = await _context.Products
+                .Include(p => p.Category)
+                .Include(p => p.Brand)
+                .Where(p => p.IsActive)
+                .ToListAsync();
+
+            using var workbook = new XLWorkbook();
+            var worksheet = workbook.Worksheets.Add("Products");
+
+            // Headers
+            worksheet.Cell(1, 1).Value = "ID";
+            worksheet.Cell(1, 2).Value = "Name";
+            worksheet.Cell(1, 3).Value = "Model";
+            worksheet.Cell(1, 4).Value = "Category";
+            worksheet.Cell(1, 5).Value = "Brand";
+            worksheet.Cell(1, 6).Value = "Original Price";
+            worksheet.Cell(1, 7).Value = "Sale Price";
+            worksheet.Cell(1, 8).Value = "Stock";
+            worksheet.Cell(1, 9).Value = "Featured";
+            worksheet.Cell(1, 10).Value = "Active";
+
+            // Data
+            for (int i = 0; i < products.Count; i++)
+            {
+                var p = products[i];
+                worksheet.Cell(i + 2, 1).Value = p.Id;
+                worksheet.Cell(i + 2, 2).Value = p.Name;
+                worksheet.Cell(i + 2, 3).Value = p.Model;
+                worksheet.Cell(i + 2, 4).Value = p.Category?.Name;
+                worksheet.Cell(i + 2, 5).Value = p.Brand?.Name;
+                worksheet.Cell(i + 2, 6).Value = p.OriginalPrice;
+                worksheet.Cell(i + 2, 7).Value = p.SalePrice;
+                worksheet.Cell(i + 2, 8).Value = p.StockQuantity;
+                worksheet.Cell(i + 2, 9).Value = p.IsFeatured ? "Yes" : "No";
+                worksheet.Cell(i + 2, 10).Value = p.IsActive ? "Yes" : "No";
+            }
+
+            worksheet.Columns().AdjustToContents();
+
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            stream.Position = 0;
+
+            return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Products.xlsx");
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ImportFromExcel(IFormFile file)
+        {
+            if (file == null || file.Length == 0)
+            {
+                TempData["Error"] = "Please select a file.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                using var stream = new MemoryStream();
+                await file.CopyToAsync(stream);
+                stream.Position = 0;
+
+                using var workbook = new XLWorkbook(stream);
+                var worksheet = workbook.Worksheet(1);
+                var rows = worksheet.RowsUsed().Skip(1); // Skip header
+
+                foreach (var row in rows)
+                {
+                    var categoryid = _context.Categories.Where(c => c.Name.Contains(row.Cell(4).GetString())).FirstOrDefault().Id;
+                    var brand = row.Cell(5).GetString();
+                    int brandid = 0;
+
+                    if(_context.Brands.Where(b => b.Name.Contains(brand.Trim())).ToList().Count() > 0)
+                    {
+                        brandid = _context.Brands.Where(c => c.Name.Contains(row.Cell(5).GetString())).FirstOrDefault().Id;
+                    }
+                    else
+                    {
+                        var newBrand = new Brand();
+                        newBrand.IsActive = true;
+                        newBrand.WebsiteUrl = "www." + brand + ".com";
+                        newBrand.Country = "Unknown";
+                        newBrand.Name = brand;
+                        newBrand.CreatedAt = DateTime.Now;
+                        _context.Brands.Add(newBrand);
+                        await _context.SaveChangesAsync();
+                        brandid = newBrand.Id;
+                    }
+                    
+
+                    if (_context.Products.Where(p => p.CategoryId == categoryid && p.BrandId == brandid && p.Name == row.Cell(2).GetString() && p.Model == row.Cell(3).GetString()).Count() == 0)
+                    {
+                        var product = new Product
+                        {
+                            Name = row.Cell(2).GetString(),
+                            Model = row.Cell(3).GetString(),
+                            CategoryId = categoryid,
+                            BrandId = brandid,
+                            OriginalPrice = (decimal)row.Cell(6).GetDouble(),
+                            SalePrice = (decimal)row.Cell(7).GetDouble(),
+                            StockQuantity = (int)row.Cell(8).GetDouble(),
+                            IsFeatured = row.Cell(9).GetString() == "Yes",
+                            IsActive = true
+                        };
+                        _context.Products.Add(product);
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+                TempData["Success"] = "Products imported successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error importing products.";
+            }
+
             return RedirectToAction(nameof(Index));
         }
     }
