@@ -12,6 +12,9 @@ namespace MobileShop.Services
     public interface IReportService
     {
         Task<DashboardViewModel> GetDashboardDataAsync();
+        Task<SalesReportViewModel> GetSalesReportAsync(DateTime startDate, DateTime endDate);
+        Task<InventoryReportViewModel> GetInventoryReportAsync();
+        Task<List<TopProductViewModel>> GetTopSellingProductsAsync(int count = 10);
     }
 
     public class ReportService : IReportService
@@ -103,6 +106,81 @@ namespace MobileShop.Services
                 TopProducts = topProducts,
                 MonthlySales = monthlySales
             };
+        }
+
+        public async Task<SalesReportViewModel> GetSalesReportAsync(DateTime startDate, DateTime endDate)
+        {
+            var orders = await _context.Orders
+                .Where(o => o.OrderDate >= startDate && o.OrderDate <= endDate)
+                .ToListAsync();
+
+            var totalSales = orders
+                .Where(o => o.PaymentStatus == PaymentStatus.Paid)
+                .Sum(o => o.TotalAmount);
+
+            var dailySales = orders
+                .GroupBy(o => o.OrderDate.Date)
+                .Select(g => new DailySalesViewModel
+                {
+                    Date = g.Key,
+                    Sales = g.Where(o => o.PaymentStatus == PaymentStatus.Paid).Sum(o => o.TotalAmount),
+                    OrderCount = g.Count()
+                })
+                .OrderBy(ds => ds.Date)
+                .ToList();
+
+            return new SalesReportViewModel
+            {
+                StartDate = startDate,
+                EndDate = endDate,
+                TotalSales = totalSales,
+                TotalOrders = orders.Count,
+                AverageOrderValue = orders.Any() ? totalSales / orders.Count : 0,
+                DailySales = dailySales
+            };
+        }
+
+        public async Task<InventoryReportViewModel> GetInventoryReportAsync()
+        {
+            var totalProducts = await _context.Products.CountAsync();
+            var lowStockProducts = await _context.Products
+                .Where(p => p.StockQuantity <= 10 && p.StockQuantity > 0)
+                .Select(p => new LowStockProductViewModel
+                {
+                    ProductId = p.Id,
+                    ProductName = p.Name,
+                    CurrentStock = p.StockQuantity
+                })
+                .ToListAsync();
+
+            var outOfStockCount = await _context.Products
+                .CountAsync(p => p.StockQuantity == 0);
+
+            return new InventoryReportViewModel
+            {
+                TotalProducts = totalProducts,
+                LowStockCount = lowStockProducts.Count,
+                OutOfStockCount = outOfStockCount,
+                LowStockProducts = lowStockProducts
+            };
+        }
+
+        public async Task<List<TopProductViewModel>> GetTopSellingProductsAsync(int count = 10)
+        {
+            return _context.OrderItems
+                .Include(oi => oi.Product)
+                .GroupBy(oi => new { oi.ProductId, oi.Product.Name })
+                .AsEnumerable()
+                .Select(g => new TopProductViewModel
+                {
+                    ProductId = g.Key.ProductId,
+                    ProductName = g.Key.Name,
+                    UnitsSold = g.Sum(oi => oi.Quantity),
+                    Revenue = g.Sum(oi => oi.TotalPrice)
+                })
+                .OrderByDescending(tp => tp.UnitsSold)
+                .Take(count)
+                .ToList();
         }
     }
 }

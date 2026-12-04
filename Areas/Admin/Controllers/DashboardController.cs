@@ -31,5 +31,25 @@ namespace MobileShop.Areas.Admin.Controllers
             var dashboardData = await _reportService.GetDashboardDataAsync();
             return View(dashboardData);
         }
+
+        public async Task<IActionResult> SalesReport(DateTime? startDate, DateTime? endDate)
+        {
+            var start = startDate ?? DateTime.Now.AddDays(-30);
+            var end = endDate ?? DateTime.Now;
+
+            var report = await _reportService.GetSalesReportAsync(start, end);
+            return View(report);
+        }
+        public async Task<IActionResult> InventoryReport()
+        {
+            var report = await _reportService.GetInventoryReportAsync();
+            return View(report);
+        }
+
+        public async Task<IActionResult> TopProducts()
+        {
+            var products = await _reportService.GetTopSellingProductsAsync(20);
+            return View(products);
+        }
     }
 }

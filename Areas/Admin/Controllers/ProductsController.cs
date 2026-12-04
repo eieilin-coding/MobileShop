@@ -1,4 +1,5 @@
 ﻿using ClosedXML.Excel;
+using DocumentFormat.OpenXml.Spreadsheet;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -111,25 +112,32 @@ namespace YourProjectNamespace.Areas.Admin.Controllers
                     product.MainImageUrl = await _fileService.SaveFileAsync(images[0], "images/products");
                 }
 
-                _context.Products.Add(product);
-                await _context.SaveChangesAsync(); // Generates product.Id for relational storage
-
-                // Loop through and assign additional gallery references
-                for (int i = 1; i < images.Count; i++)
+                if (_context.Products.Where(p => p.CategoryId == product.CategoryId && p.BrandId == product.BrandId && p.Name == product.Name && p.Model == product.Model).Count() == 0)
                 {
-                    var imagePath = await _fileService.SaveFileAsync(images[i], "images/products");
-                    _context.ProductImages.Add(new ProductImage
-                    {
-                        ProductId = product.Id,
-                        ImageUrl = imagePath,
-                        DisplayOrder = i
-                    });
-                }
+                    _context.Products.Add(product);
+                    await _context.SaveChangesAsync(); // Generates product.Id for relational storage
 
-                await _context.SaveChangesAsync();
-                TempData["Success"] = "Product created successfully.";
-                return RedirectToAction(nameof(Index));
-            }
+                    // Loop through and assign additional gallery references
+                    for (int i = 1; i < images.Count; i++)
+                    {
+                        var imagePath = await _fileService.SaveFileAsync(images[i], "images/products");
+                        _context.ProductImages.Add(new ProductImage
+                        {
+                            ProductId = product.Id,
+                            ImageUrl = imagePath,
+                            DisplayOrder = i
+                        });
+                    }
+
+                    await _context.SaveChangesAsync();
+                    TempData["Success"] = "Product created successfully.";
+                    return RedirectToAction(nameof(Index));
+                } 
+                else
+                {
+                    TempData["Success"] = "Product already exists.";
+                }
+            }                
 
             // Repopulate lookup configurations if validation checks fail to prevent form rendering breaking
             ViewBag.Categories = await _context.Categories.Where(c => c.IsActive).ToListAsync();
